@@ -370,10 +370,12 @@ void renderBGTileMapToRGBA(
     {
         const BGTileData& td = bgTileData[i];
 
+        int id = td.tileId + (td.vramPage * 256);
+        if (id >= atlas.size())
+            continue;
+
         int tileX = (i % screenWidth) * 8;
         int tileY = (i / screenWidth) * 8;
-
-        int id = td.tileId + (td.vramPage * 256);
 
         const Tile& srcTile = atlas[id];
 

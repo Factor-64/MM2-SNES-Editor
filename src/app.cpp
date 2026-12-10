@@ -489,6 +489,7 @@ void App::run()
                 drawHeaderWindow();
             if (openGraphics)
                 drawGraphicsWindow();
+            editor.bypass = false;
         }
 
         if (exportingAllData)
@@ -974,6 +975,8 @@ void App::drawTilesetWindow()
 
         editor.subPalettes = editor.palettes;
 
+        editor.bypass = true;
+
         applyAnimationFrame();
     }
 
@@ -1317,16 +1320,16 @@ void App::DrawAnimatedPalettes(int colorsPerPalette,
         mem.newData.push_back(uint8_t(frameCount));
         saveROMData(mem);
 
-        editor.animate = loadAnimatedPalettes(
-            editor.rom,
-            level.palette_afc,
-            level.palette_aft,
-            level.palette_anime,
-            editor.isHiROM,
-            editor.palettes
-        );
         if (frameCount > 0)
         {
+            editor.animate = loadAnimatedPalettes(
+                editor.rom,
+                level.palette_afc,
+                level.palette_aft,
+                level.palette_anime,
+                editor.isHiROM,
+                editor.palettes
+            );
             if (editor.mode != 0)
             {
                 if ((editor.animate.palette_bits & 0x30) != 0x30)
@@ -1343,7 +1346,18 @@ void App::DrawAnimatedPalettes(int colorsPerPalette,
                 }
             }
             writeAnimatedPalettes(editor.rom, level.palette_anime, editor.isHiROM, editor.animate);
+            editor.aniPalettes = editor.palettes;
+            applyAnimationFrame();
         }
+        else
+        {
+            editor.aniPalettes = editor.palettes;
+        }
+        editor.rebuildTileset = true;
+        editor.rebuildBackgrounds = true;
+        editor.rebuildEdit = true;
+        editor.rebuildView = true;
+        editor.rebuildMetaTileset = true;
     }
 
     ImGui::PopItemWidth();
@@ -1524,6 +1538,8 @@ void App::writeNESColorToROM(const LevelEntry& level, int index)
     mem.newData.push_back(uint8_t(index));
     saveROMData(mem);
 
+    editor.aniPalettes = editor.palettes;
+
     applyAnimationFrame();
 
     editor.rebuildTileset = true;
@@ -1599,6 +1615,8 @@ void App::writeSNESColorToROM(const LevelEntry& level)
     }
     }
 
+    editor.aniPalettes = editor.palettes;
+
     applyAnimationFrame();
 
     editor.rebuildTileset = true;
@@ -1629,6 +1647,8 @@ void App::writeNESPaletteToROM(size_t paletteIndex,
     }
 
     saveROMData(mem);
+
+    editor.aniPalettes = editor.palettes;
 
     applyAnimationFrame();
 
@@ -1694,6 +1714,8 @@ void App::writeSNESPaletteToROM(size_t paletteIndex,
             }
         }
     }
+
+    editor.aniPalettes = editor.palettes;
 
     applyAnimationFrame();
 
@@ -3174,6 +3196,8 @@ void App::drawGraphicsWindow()
         static DataChanged data;
         static int lastColor = -1;
         static int lastIdx = -1;
+        if (editor.bypass)
+            lastIdx = -1;
 
         if (result.clicked && (r.px != result.px || r.py != result.py || lastColor != selectedColor || lastIdx != tileIdx))
         {
@@ -3559,6 +3583,8 @@ void App::drawEditMode()
                     int localIndex = localY * 2 + localX;
                     static int oldLocal = -1;
                     static int oldMeta = -1;
+                    if (editor.bypass)
+                        oldLocal = -1;
                     if (oldLocal != localIndex || oldMeta != metaIndex)
                     {
                         oldLocal = localIndex;
@@ -3858,6 +3884,8 @@ void App::drawTileView()
         static DataChanged data;
         static int lastColor = -1;
         static int lastIdx = -1;
+        if (editor.bypass)
+            lastIdx = -1;
         if (result.clicked && (r.px != result.px || r.py != result.py || lastColor != editor.selectedColor || lastIdx != editor.selectedTile))
         {
             r = result;
@@ -4139,6 +4167,8 @@ void App::drawLevelView()
                         int index = worldTileY * fullMetaWidth + worldTileX;
                         static int oldIndex = -1;
                         static int oldTile = -1;
+                        if (editor.bypass)
+                            oldTile = -1;
 
                         if (index >= 0 && index < editor.levelData.size() && (index != oldIndex || oldTile != editor.selectedMetaTile))
                         {

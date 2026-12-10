@@ -121,6 +121,7 @@ private:
         bool scrollLayer2Vertical = true;
         bool scrollLayer3Vertical = true;
         bool rebuildBackgrounds = false;
+        bool bypass = false;
         int currentScreen = 0;
         int currentScreenId = 0;
         int screenCount = 0;
