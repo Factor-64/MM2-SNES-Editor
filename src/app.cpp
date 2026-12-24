@@ -924,7 +924,6 @@ void App::drawTilesetWindow()
 
             if ((editor.animate.palette_bits & 0x30) != 0x30 && editor.animate.frame_count)
             {
-                editor.animate.palette_bits |= 0x30;
                 for (int i = 0; i < editor.animate.frame_count; ++i)
                 {
                     int base = i * 6;
@@ -1065,8 +1064,19 @@ void App::applyAnimationFrame()
     const size_t index = static_cast<size_t>(editor.animFrame) * amount;
     if (index + amount > frames.size())
         return;
-
-    std::copy_n(frames.begin() + index, amount, editor.aniPalettes.begin() + offset);
+    if (editor.mode != 0)
+    {
+        for (int bit = 0; bit < amount; ++bit)
+        {
+            if (!(editor.animate.palette_bits & (1 << bit)))
+                continue;
+            editor.aniPalettes[offset + bit] = frames[index + bit];
+        }
+    }
+    else
+    {
+        std::copy_n(frames.begin() + index, amount, editor.aniPalettes.begin() + offset);
+    }
 }
 
 void App::updatePaletteAnimation()
@@ -1332,10 +1342,8 @@ void App::DrawAnimatedPalettes(int colorsPerPalette,
             );
             if (editor.mode != 0)
             {
-                if ((editor.animate.palette_bits & 0x30) != 0x30)
+                if ((editor.animate.palette_bits & 0x30) != 0x30 && editor.animate.frame_count)
                 {
-                    editor.animate.palette_bits |= 0x30;
-
                     auto p2 = decodeCGRAMPalettes(editor.rom, level.palette_layer2, 2);
                     for (int i = 0; i < frameCount; ++i)
                     {
@@ -1408,7 +1416,7 @@ void App::DrawAnimatedPalettes(int colorsPerPalette,
 
     const size_t start = editor.aniPalIndex * colorsPerFrame;
     const size_t end = std::min(start + colorsPerFrame, editor.animate.frames.size());
-
+    size_t bit = 0;
     for (size_t p = start; p < end; ++p)
     {
         DrawPaletteRow("ANI Palette",
@@ -1419,6 +1427,28 @@ void App::DrawAnimatedPalettes(int colorsPerPalette,
             popupName,
             "ANI",
             level);
+        if (editor.mode != 0)
+        {
+            ImGui::SameLine();
+            bool checked = editor.animate.palette_bits & (1 << bit);
+            std::string label = "Enabled ##" + std::to_string(bit);
+            if (ImGui::Checkbox(label.c_str(), &checked))
+            {
+                editor.animate.palette_bits ^= (1 << bit);
+                if (!checked)
+                {
+                    editor.aniPalettes[2 + bit] = editor.palettes[2 + bit];
+                    editor.rebuildTileset = true;
+                    editor.rebuildBackgrounds = true;
+                    editor.rebuildEdit = true;
+                    editor.rebuildView = true;
+                    editor.rebuildMetaTileset = true;
+                }
+                MemoryDelta mem = writeAnimatedPaletteBits(editor.rom, level.palette_anime, editor.animate);
+                saveROMData(mem);
+            }
+            ++bit;
+        }
     }
 }
 
@@ -2170,6 +2200,7 @@ inline MemoryDelta App::PaintTileBackground(std::vector<BGTileData>& data, int t
         return mem;
 
     BGTileData& tile = data[tileIndex];
+    std::println("IDX: {} Tile: {}", tileIndex, editor.selectedTile);
 
     bool changed = false;
 

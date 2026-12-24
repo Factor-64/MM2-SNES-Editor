@@ -18,5 +18,6 @@ MemoryDelta writeSNESColor(std::vector<uint8_t>& rom, uint32_t addr, const Color
 PalAnimation loadAnimatedPalettesNES(std::vector<uint8_t>& rom, uint32_t count_addr, uint32_t timer_addr, uint32_t pal_addr, const std::array<ColorRGBA, 64>& master);
 PalAnimation loadAnimatedPalettes(std::vector<uint8_t>& rom, uint32_t count_addr, uint32_t timer_addr, uint32_t pal_addr, const bool hiROM, const Palettes& palettes);
 void writeAnimatedPalettes(std::vector<uint8_t>& rom, uint32_t pal_addr, bool hiROM, const PalAnimation& anim);
+MemoryDelta writeAnimatedPaletteBits(std::vector<uint8_t>& rom, uint32_t pal_addr, PalAnimation& anim);
 DataChanged writeAnimatedColor(std::vector<uint8_t>& rom, uint32_t pal_addr, bool hiROM, PalAnimation& anim, int frameIndex, int colorIndex, const ColorRGBA& newColor);
 DataChanged writeAnimatedPalette(std::vector<uint8_t>& rom, uint32_t pal_addr, bool hiROM, PalAnimation& anim, int frameIndex, const Palette& newPal);

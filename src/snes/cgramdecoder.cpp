@@ -182,7 +182,7 @@ PalAnimation loadAnimatedPalettes(std::vector<uint8_t>& rom, uint32_t count_addr
 
         Palette pal;
 
-        for (int bit = 0; bit < 8; ++bit)
+        for (int bit = 0; bit < 6; ++bit)
         {
             if (!(yy & (1 << bit)))
                 continue;
@@ -212,23 +212,7 @@ void writeAnimatedPalettes(std::vector<uint8_t>& rom, uint32_t pal_addr, bool hi
     uint32_t ptr = pal_addr;
     uint32_t tableBank = pal_addr & 0xFF0000;
 
-    uint8_t yy = 0;
-    for (int i = 0; i < 6; i++)
-    {
-        bool used = false;
-        for (const auto& c : anim.frames[i])
-        {
-            if (c.r != 0 || c.g != 0 || c.b != 0)
-            {
-                used = true;
-                break;
-            }
-        }
-        if (used)
-            yy |= (1 << i);
-    }
-
-    rom[ptr] = yy;
+    rom[ptr] = anim.palette_bits;
 
     ++ptr;
 
@@ -251,7 +235,7 @@ void writeAnimatedPalettes(std::vector<uint8_t>& rom, uint32_t pal_addr, bool hi
 
         for (int bit = 0; bit < 6; bit++)
         {
-            if (!(yy & (1 << bit)))
+            if (!(anim.palette_bits & (1 << bit)))
                 continue;
 
             const Palette& pal = anim.frames[frameIndex + bit];
@@ -273,34 +257,27 @@ void writeAnimatedPalettes(std::vector<uint8_t>& rom, uint32_t pal_addr, bool hi
     }
 }
 
+MemoryDelta writeAnimatedPaletteBits(std::vector<uint8_t>& rom, uint32_t pal_addr, PalAnimation& anim)
+{
+    MemoryDelta mem;
+    mem.address = pal_addr;
+    mem.oldData.push_back(rom[pal_addr]);
+    mem.newData.push_back(anim.palette_bits);
+    return mem;
+}
+
 DataChanged writeAnimatedColor(std::vector<uint8_t>& rom, uint32_t pal_addr, bool hiROM, PalAnimation& anim, int frameIndex, int colorIndex, const ColorRGBA& newColor)
 {
     DataChanged data;
 
     anim.frames[frameIndex][colorIndex] = newColor;
 
-    uint8_t yy = 0;
-    for (int i = 0; i < 6; i++)
-    {
-        bool used = false;
-        for (const auto& c : anim.frames[i])
-        {
-            if (c.r != 0 || c.g != 0 || c.b != 0)
-            {
-                used = true;
-                break;
-            }
-        }
-        if (used)
-            yy |= (1 << i);
-    }
-
-    if (rom[pal_addr] != yy)
+    if (rom[pal_addr] != anim.palette_bits)
     {
         MemoryDelta mem;
         mem.address = pal_addr;
         mem.oldData.push_back(rom[pal_addr]);
-        mem.newData.push_back(yy);
+        mem.newData.push_back(anim.palette_bits);
         data.deltas.push_back(mem);
     }
 
@@ -327,24 +304,14 @@ DataChanged writeAnimatedPalette(std::vector<uint8_t>& rom, uint32_t pal_addr, b
 
     anim.frames[frameIndex] = newPal;
 
-    uint8_t yy = 0;
-    for (int i = 0; i < 6; i++)
+    if (rom[pal_addr] != anim.palette_bits)
     {
-        for (const auto& c : anim.frames[i])
-        {
-            if (c.r || c.g || c.b)
-            {
-                yy |= (1 << i);
-                break;
-            }
-        }
+        MemoryDelta mem;
+        mem.address = pal_addr;
+        mem.oldData.push_back(rom[pal_addr]);
+        mem.newData.push_back(anim.palette_bits);
+        data.deltas.push_back(mem);
     }
-
-    MemoryDelta mem;
-    mem.address = pal_addr;
-    mem.oldData.push_back(rom[pal_addr]);
-    mem.newData.push_back(yy);
-    data.deltas.push_back(mem);
 
     uint32_t ptr = pal_addr + 1;
     uint32_t tableBank = pal_addr & 0xFF0000;
@@ -352,7 +319,7 @@ DataChanged writeAnimatedPalette(std::vector<uint8_t>& rom, uint32_t pal_addr, b
     ptr += (frameIndex / 6) * 2;
 
     uint16_t src = rom[ptr] | (rom[ptr + 1] << 8);
-    std::println("{} {} {}", src, ptr, pal_addr);
+
     if (src == 0xFFFF)
         return data;
 
